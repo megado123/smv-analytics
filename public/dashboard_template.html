@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>SMV Monthly Dashboard</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root{
+    --green:#2bb673; --green-dark:#1e8a57;
+    --teal:#22a6a6;  --teal-dark:#178686;
+    --ink:#1f2937;   --muted:#6b7280;
+    --bg:#f5f7fa;    --card:#ffffff;
+    --line:#e5e7eb;  --warn:#e0a200; --red:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:24px 40px;}
+  header h1{margin:0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:14px;}
+  header .meta{margin-top:6px;font-size:12px;color:var(--muted);}
+  header .meta a{color:var(--teal-dark);text-decoration:none;}
+  main{max-width:1180px;margin:0 auto;padding:32px 24px 80px;}
+  .row{display:grid;gap:24px;margin-bottom:24px;}
+  .row.cols-2{grid-template-columns:1fr 1fr;}
+  .row.cols-3{grid-template-columns:repeat(3,1fr);}
+  .section-title{font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);margin:32px 0 8px;font-weight:700;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.03);}
+  .card h2{margin:0 0 4px;font-size:13px;letter-spacing:.08em;
+           text-transform:uppercase;color:var(--muted);font-weight:700;}
+  .card .sub{font-size:13px;color:var(--muted);margin-bottom:14px;}
+  .big{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:6px 0 2px;}
+  .delta{font-weight:600;font-size:13px;}
+  .delta.up{color:var(--green-dark);} .delta.down{color:var(--red);}
+  .barwrap{margin-top:14px;}
+  .barlabel{display:flex;justify-content:space-between;font-size:13px;
+            color:var(--muted);margin-bottom:4px;}
+  .bar{height:14px;border-radius:7px;background:#eef0f3;overflow:hidden;}
+  .bar > span{display:block;height:100%;}
+  .bar.green > span{background:var(--green);}
+  .bar.teal  > span{background:var(--teal);}
+  .legend{font-size:12px;color:var(--muted);margin-top:10px;}
+  .story-card{background:var(--card);border:1px solid var(--line);
+              border-radius:12px;padding:14px 16px;}
+  .story-card .lbl{font-size:13px;color:var(--ink);font-weight:600;}
+  .story-card .amt{font-size:22px;font-weight:700;color:var(--green-dark);
+                   margin:4px 0 2px;}
+  .story-card .note{font-size:11px;color:var(--muted);}
+  /* D3 specific */
+  svg{display:block;width:100%;height:auto;font-family:inherit;}
+  .axis text{fill:var(--muted);font-size:11px;}
+  .axis line, .axis path{stroke:#cbd5e1;}
+  .grid line{stroke:#eef0f3;}
+  .tooltip{position:absolute;pointer-events:none;background:#1f2937;color:#fff;
+    padding:8px 10px;font-size:12px;border-radius:6px;opacity:0;
+    transition:opacity .12s;line-height:1.35;white-space:nowrap;
+    box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:10;}
+  .tooltip strong{display:block;margin-bottom:2px;font-size:12px;}
+  .donut-center{font-weight:700;text-anchor:middle;}
+  .legend-row{display:flex;align-items:center;gap:8px;font-size:12.5px;
+    margin:4px 0;color:var(--ink);}
+  .legend-sw{width:12px;height:12px;border-radius:3px;flex:none;}
+  .legend-amt{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .donut-wrap{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px;}
+  .pva-name{font-weight:600;font-size:12.5px;}
+  .pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 9px;
+    border-radius:999px;letter-spacing:.04em;margin-left:8px;
+    vertical-align:middle;}
+  .pill.this{background:#eef9f3;color:#1e8a57;}
+  .pill.ytd {background:#eef4ff;color:#3759c4;}
+  .card .head{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:4px;}
+  .card .head h2{margin:0;}
+  .card .footnote{font-size:11px;color:var(--muted);margin-top:10px;
+    font-style:italic;line-height:1.4;}
+</style>
+</head>
+<body>
+<header>
+  <h1>South Metro Vineyard Church — Monthly Dashboard</h1>
+  <p id="period-line">Loading…</p>
+  <div class="meta">
+    Interactive D3 view ·
+    <a href="preview.html">Static PNG preview ↗</a>
+  </div>
+</header>
+
+<main>
+  <div class="section-title">1 · This Month &amp; Year-to-Date</div>
+  <div class="row cols-2">
+    <div class="card" id="card-month"></div>
+    <div class="card" id="card-ytd"></div>
+  </div>
+
+  <div class="section-title">2 &amp; 3 · Where the Money Came From and Went</div>
+  <div class="row cols-2">
+    <div class="card">
+      <div class="head"><h2 id="giving-title">Where Giving Came From</h2><span class="pill this">This month</span></div>
+      <div class="sub" id="giving-sub"></div>
+      <div class="donut-wrap">
+        <svg id="giving-donut" viewBox="0 0 280 240"></svg>
+        <div id="giving-legend"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="head"><h2 id="spending-title">Where the Money Went</h2><span class="pill this">This month</span></div>
+      <div class="sub" id="spending-sub"></div>
+      <div class="donut-wrap">
+        <svg id="spending-donut" viewBox="0 0 280 240"></svg>
+        <div id="spending-legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">4 · Money In &amp; Out Each Month</div>
+  <div class="row">
+    <div class="card">
+      <div class="head"><h2>Monthly Trend</h2><span class="pill ytd">Year-to-date · by month</span></div>
+      <div class="sub">Giving (green) vs. spending (teal) for each month so far in FY26.</div>
+      <svg id="trend-bars" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <div class="section-title">5 · Plan vs. Actual</div>
+  <div class="row">
+    <div class="card">
+      <div class="head"><h2>How are we tracking against the budget?</h2><span class="pill ytd">Year-to-date</span></div>
+      <div class="sub">Bar = actual so far. Vertical line = year-to-date budget target.</div>
+      <svg id="pva-bars" viewBox="0 0 760 380" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <div class="section-title">6 · Designated Giving Highlights</div>
+  <div class="row">
+    <div class="card">
+      <div class="head"><h2>Gifts for specific causes</h2><span class="pill ytd">Year-to-date</span></div>
+      <div class="sub">Money the church family designated for specific ministries.</div>
+      <div class="row cols-3" id="designated-cards" style="margin-top:14px;margin-bottom:0;"></div>
+    </div>
+  </div>
+
+  <div class="section-title">7 · FY26 Surplus / Shortfall — Added Up Month by Month</div>
+  <div class="row">
+    <div class="card">
+      <div class="head"><h2>Adding each month together</h2><span class="pill ytd">Year-to-date · FY26 only</span></div>
+      <div class="sub">FY26 giving minus FY26 spending, added up month by month.</div>
+      <svg id="cumulative-net" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="footnote">This shows the FY26 operating result only — not the
+        church's bank balance or savings from prior years.</div>
+    </div>
+  </div>
+
+  <div class="section-title">9 · YTD Revenue &amp; Net Income</div>
+  <div class="row">
+    <div class="card">
+      <div class="head"><h2>Year-to-Date Key Figures</h2><span class="pill ytd">Year-to-date</span></div>
+      <div class="sub">How the major revenue streams and bottom line compare so far this year.</div>
+      <svg id="ytd-bar" viewBox="0 0 760 380" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <div class="section-title">10 · For Every $1 Given</div>
+  <div class="row">
+    <div class="card">
+      <div class="head"><h2>Where every dollar of giving went</h2><span class="pill ytd">Year-to-date</span></div>
+      <div class="sub">Of every $1 the church received this year, this is how it was used.</div>
+      <svg id="dollar-bar" viewBox="0 0 760 110" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="dollar-legend" style="margin-top:8px;display:grid;
+           grid-template-columns:repeat(3,1fr);gap:6px 14px"></div>
+      <div class="footnote">Includes ALL giving — tithes &amp; offerings, partner
+        ministry support, and designated gifts. Cents that don't add up to $1.00
+        are kept as surplus for future ministry.</div>
+    </div>
+  </div>
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const COLORS = {
+  green:"#2bb673", greenDark:"#1e8a57",
+  teal:"#22a6a6",  ink:"#1f2937", muted:"#6b7280",
+  red:"#dc2626", warn:"#e0a200",
+};
+const PALETTE = ["#2bb673","#22a6a6","#7c5cff","#ff8a3d",
+                 "#dc6cb0","#5b8def","#f0c419","#06b6d4"];
+const fmt$ = v => "$" + d3.format(",.0f")(v);
+const fmt$k = v => "$" + d3.format(",.0f")(v/1000) + "K";
+
+const tooltip = d3.select("#tooltip");
+function showTip(html, evt){
+  tooltip.html(html)
+    .style("left",(evt.pageX + 12) + "px")
+    .style("top", (evt.pageY + 12) + "px")
+    .style("opacity",1);
+}
+function hideTip(){ tooltip.style("opacity",0); }
+function moveTip(evt){
+  tooltip.style("left",(evt.pageX + 12) + "px")
+         .style("top", (evt.pageY + 12) + "px");
+}
+
+d3.json("data.json").catch(() => window.__INLINE_DATA__).then(data => {
+  if (!data) return;
+  document.getElementById("period-line").textContent =
+    `Period: ${data.period_label}  ·  Generated ${data.generated}`;
+  renderSummaryCards(data);
+  renderDonut("#giving-donut",  "#giving-legend",
+              data.giving_breakdown,  PALETTE);
+  renderDonut("#spending-donut","#spending-legend",
+              data.spending_by_category, PALETTE);
+  setSubtitles(data);
+  renderTrend(data);
+  renderPlanVsActual(data);
+  renderDesignated(data);
+  renderCumulativeNet(data);
+  renderYtdBar(data);
+  renderDollarBreakdown(data);
+});
+
+function setSubtitles(data){
+  const givingTotal = d3.sum(Object.values(data.giving_breakdown));
+  const spendTotal  = d3.sum(Object.values(data.spending_by_category));
+  document.getElementById("giving-title").textContent =
+    `Where Giving Came From — ${data.latest_month}`;
+  document.getElementById("giving-sub").innerHTML =
+    `Total received: <strong>${fmt$(givingTotal)}</strong>`;
+  document.getElementById("spending-title").textContent =
+    `Where the Money Went — ${data.latest_month}`;
+  document.getElementById("spending-sub").innerHTML =
+    `Total spending: <strong>${fmt$(spendTotal)}</strong>`;
+}
+
+// --- Summary cards (HTML) ---
+function renderSummaryCards(d){
+  const li = d.latest_idx;
+  const monthRev   = d.revenue_by_month[li]  || 0;
+  const monthSpend = d.spending_by_month[li] || 0;
+  const monthNet   = d.net_by_month[li]      || 0;
+  let deltaHtml = "";
+  if (li > 0) {
+    const prev = d.net_by_month[li-1] || 0;
+    const diff = monthNet - prev;
+    const cls = diff >= 0 ? "up" : "down";
+    const arr = diff >= 0 ? "▲" : "▼";
+    deltaHtml = `<div class="delta ${cls}">${arr} ${diff>=0?"Up":"Down"} ${fmt$(Math.abs(diff))} from prior month</div>`;
+  }
+  const max1 = Math.max(monthRev, monthSpend) || 1;
+  document.getElementById("card-month").innerHTML = `
+    <div class="head"><h2>Where We Stand — ${d.latest_month}</h2><span class="pill this">This month</span></div>
+    <div class="sub">Net for the month (giving minus spending)</div>
+    <div class="big" style="color:${monthNet>=0?COLORS.greenDark:COLORS.red}">
+      ${monthNet>=0?"+":""}${fmt$(monthNet)}
+    </div>
+    ${deltaHtml}
+    <div class="barwrap" style="margin-top:18px">
+      <div class="barlabel"><span>Giving Received</span><strong>${fmt$(monthRev)}</strong></div>
+      <div class="bar green"><span style="width:${100*monthRev/max1}%"></span></div>
+    </div>
+    <div class="barwrap">
+      <div class="barlabel"><span>Spending</span><strong>${fmt$(monthSpend)}</strong></div>
+      <div class="bar teal"><span style="width:${100*monthSpend/max1}%"></span></div>
+    </div>
+    <div class="legend">${monthNet>=0
+      ? "Giving covered spending with a surplus this month."
+      : "Spending exceeded giving this month."}</div>`;
+
+  const ytdGiving = d.plan_vs_actual.find(r=>r.name==="Total Giving");
+  let pctText = "";
+  if (ytdGiving && ytdGiving.pct){
+    pctText = `<div class="delta up">Giving is at ${(ytdGiving.pct*100).toFixed(0)}% of the year-to-date plan</div>`;
+  }
+  const max2 = Math.max(d.ytd_revenue, d.ytd_spending) || 1;
+  document.getElementById("card-ytd").innerHTML = `
+    <div class="head"><h2>Year-to-Date — ${d.period_label}</h2><span class="pill ytd">Year-to-date</span></div>
+    <div class="sub">How the fiscal year is tracking overall</div>
+    <div class="big" style="color:${d.ytd_net>=0?COLORS.greenDark:COLORS.red}">
+      ${d.ytd_net>=0?"+":""}${fmt$(d.ytd_net)}
+    </div>
+    ${pctText}
+    <div class="barwrap" style="margin-top:18px">
+      <div class="barlabel"><span>Total Giving</span><strong>${fmt$(d.ytd_revenue)}</strong></div>
+      <div class="bar green"><span style="width:${100*d.ytd_revenue/max2}%"></span></div>
+    </div>
+    <div class="barwrap">
+      <div class="barlabel"><span>Total Spending</span><strong>${fmt$(d.ytd_spending)}</strong></div>
+      <div class="bar teal"><span style="width:${100*d.ytd_spending/max2}%"></span></div>
+    </div>`;
+}
+
+// --- Donut (D3) ---
+function renderDonut(svgSel, legendSel, dataObj, palette){
+  const entries = Object.entries(dataObj)
+    .filter(([,v]) => v > 0)
+    .sort((a,b) => b[1] - a[1]);
+  const total = d3.sum(entries, d=>d[1]) || 1;
+
+  const svg = d3.select(svgSel);
+  svg.selectAll("*").remove();
+  const W=280, H=240, R=Math.min(W,H)/2 - 8;
+  const g = svg.append("g").attr("transform", `translate(${W/2},${H/2})`);
+  const arc = d3.arc().innerRadius(R*0.62).outerRadius(R);
+  const arcHover = d3.arc().innerRadius(R*0.62).outerRadius(R+6);
+  const pie = d3.pie().sort(null).value(d => d[1]);
+
+  const slices = g.selectAll("path").data(pie(entries))
+    .enter().append("path")
+    .attr("fill", (d,i) => palette[i % palette.length])
+    .attr("stroke","white").attr("stroke-width",2)
+    .each(function(d){ this._current = {startAngle:d.startAngle, endAngle:d.startAngle}; });
+
+  slices.transition().duration(750)
+    .attrTween("d", function(d){
+      const i = d3.interpolate(this._current, d);
+      this._current = i(1);
+      return t => arc(i(t));
+    });
+
+  slices
+    .on("mouseover", function(evt, d){
+      d3.select(this).transition().duration(120).attr("d", arcHover);
+      const pct = (d.data[1]/total*100).toFixed(0);
+      showTip(`<strong>${d.data[0]}</strong>${fmt$(d.data[1])} · ${pct}%`, evt);
+    })
+    .on("mousemove", moveTip)
+    .on("mouseout", function(){
+      d3.select(this).transition().duration(120).attr("d", arc);
+      hideTip();
+    });
+
+  g.append("text").attr("class","donut-center")
+    .attr("y", -2).attr("font-size", 18).attr("fill", COLORS.ink)
+    .text(fmt$(total));
+  g.append("text").attr("class","donut-center")
+    .attr("y", 16).attr("font-size", 10).attr("fill", COLORS.muted)
+    .text("Total");
+
+  // Legend
+  const leg = d3.select(legendSel).html("");
+  entries.forEach(([k,v], i) => {
+    const pct = (v/total*100).toFixed(0);
+    leg.append("div").attr("class","legend-row")
+      .html(`<span class="legend-sw" style="background:${palette[i%palette.length]}"></span>
+             <span>${k}</span>
+             <span class="legend-amt">${fmt$(v)} · ${pct}%</span>`);
+  });
+}
+
+// --- Monthly trend grouped bars ---
+function renderTrend(d){
+  const svg = d3.select("#trend-bars");
+  svg.selectAll("*").remove();
+  const W=760, H=320, m={top:18,right:24,bottom:42,left:64};
+  const iw = W - m.left - m.right;
+  const ih = H - m.top - m.bottom;
+  const g = svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+
+  const months = d.months;
+  const x0 = d3.scaleBand().domain(months).range([0,iw]).paddingInner(0.25).paddingOuter(0.1);
+  const x1 = d3.scaleBand().domain(["giving","spending"]).range([0,x0.bandwidth()]).padding(0.1);
+  const yMax = d3.max([...d.revenue_by_month, ...d.spending_by_month]) * 1.1;
+  const y = d3.scaleLinear().domain([0, yMax]).range([ih, 0]).nice();
+
+  // Gridlines
+  g.append("g").attr("class","grid")
+    .call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(""))
+    .select(".domain").remove();
+
+  // Axes
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x0));
+  g.append("g").attr("class","axis")
+    .call(d3.axisLeft(y).ticks(5).tickFormat(fmt$k));
+
+  const series = months.map((m,i) => ({
+    month:m, giving:d.revenue_by_month[i], spending:d.spending_by_month[i],
+  }));
+
+  const groups = g.selectAll(".grp").data(series).enter()
+    .append("g").attr("transform", g => `translate(${x0(g.month)},0)`);
+
+  function bar(key, color){
+    const b = groups.append("rect")
+      .attr("x", x1(key))
+      .attr("width", x1.bandwidth())
+      .attr("y", ih)
+      .attr("height", 0)
+      .attr("rx",3)
+      .attr("fill", color);
+    b.transition().duration(750)
+      .attr("y", g => y(g[key]))
+      .attr("height", g => ih - y(g[key]));
+    b.on("mouseover", function(evt, gd){
+        d3.select(this).attr("opacity", 0.85);
+        const lbl = key === "giving" ? "Giving" : "Spending";
+        showTip(`<strong>${gd.month}</strong>${lbl}: ${fmt$(gd[key])}`, evt);
+      })
+      .on("mousemove", moveTip)
+      .on("mouseout", function(){
+        d3.select(this).attr("opacity", 1); hideTip();
+      });
+  }
+  bar("giving",   COLORS.green);
+  bar("spending", COLORS.teal);
+
+  // Legend
+  const lg = svg.append("g").attr("transform",`translate(${W-180},${m.top - 4})`);
+  [["Giving",COLORS.green],["Spending",COLORS.teal]].forEach(([n,c],i)=>{
+    const x = i*90;
+    lg.append("rect").attr("x",x).attr("y",0).attr("width",12).attr("height",12)
+      .attr("rx",2).attr("fill",c);
+    lg.append("text").attr("x",x+18).attr("y",10).attr("font-size",11)
+      .attr("fill",COLORS.ink).text(n);
+  });
+}
+
+// --- Plan vs Actual horizontal bars ---
+function renderPlanVsActual(d){
+  const rows = (d.plan_vs_actual || []).filter(r => r.budget > 0);
+  const svg = d3.select("#pva-bars");
+  svg.selectAll("*").remove();
+  const rowH = 30;
+  const m = {top:14, right:280, bottom:14, left:200};
+  const ih = rows.length * rowH;
+  const H = ih + m.top + m.bottom;
+  const W = 760;
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
+
+  const g = svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+  const iw = W - m.left - m.right;
+
+  const maxPct = Math.max(1.1, d3.max(rows, r => r.actual / r.budget)) * 100;
+  const x = d3.scaleLinear().domain([0, maxPct * 1.05]).range([0, iw]);
+
+  const givingNames = new Set(["Total Giving","Tithes & Offerings","Rental Income"]);
+
+  rows.forEach((r, i) => {
+    const y = i * rowH + 4;
+    const pct = (r.actual / r.budget) * 100;
+    const isGiving = givingNames.has(r.name);
+    const color = isGiving
+      ? (pct >= 95 ? COLORS.green : COLORS.warn)
+      : (pct <= 105 ? COLORS.teal  : COLORS.warn);
+
+    // label
+    svg.append("text").attr("class","pva-name")
+      .attr("x", m.left - 12).attr("y", m.top + y + 14)
+      .attr("text-anchor","end").attr("fill",COLORS.ink)
+      .text(r.name);
+
+    // background
+    g.append("rect").attr("x",0).attr("y",y).attr("height",18).attr("rx",4)
+      .attr("width", x(maxPct)).attr("fill", "#eef0f3");
+
+    // actual bar (animated)
+    const bar = g.append("rect").attr("x",0).attr("y",y).attr("height",18).attr("rx",4)
+      .attr("width", 0).attr("fill", color);
+    bar.transition().duration(750).attr("width", x(pct));
+
+    bar.on("mouseover", function(evt){
+      d3.select(this).attr("opacity",0.85);
+      showTip(`<strong>${r.name}</strong>Actual: ${fmt$(r.actual)}<br/>Budget: ${fmt$(r.budget)}<br/>${pct.toFixed(0)}% of plan`, evt);
+    }).on("mousemove", moveTip)
+      .on("mouseout", function(){ d3.select(this).attr("opacity",1); hideTip(); });
+
+    // budget marker (100%)
+    g.append("line").attr("x1", x(100)).attr("x2", x(100))
+      .attr("y1", y - 2).attr("y2", y + 20)
+      .attr("stroke", COLORS.ink).attr("stroke-width", 2);
+
+    // text label to the right
+    g.append("text").attr("x", x(maxPct) + 8).attr("y", y + 14)
+      .attr("font-size", 11).attr("fill", COLORS.ink)
+      .text(`${pct.toFixed(0)}%  (${fmt$(r.actual)} of ${fmt$(r.budget)})`);
+  });
+}
+
+// --- Designated cards ---
+function renderDesignated(d){
+  const items = Object.entries(d.designated_ytd || {})
+    .filter(([,v]) => v > 0)
+    .sort((a,b) => b[1] - a[1]);
+  const wrap = d3.select("#designated-cards").html("");
+  items.forEach(([name, amt]) => {
+    const note = (d.designated_notes || {})[name] || "";
+    wrap.append("div").attr("class","story-card")
+      .html(`<div class="lbl">${name}</div>
+             <div class="amt">${fmt$(amt)}</div>
+             <div class="note">${note}</div>`);
+  });
+}
+
+// --- Cumulative net ---
+function renderCumulativeNet(d){
+  const months = d.months;
+  const cum = [];
+  let s = 0;
+  d.net_by_month.forEach(v => { s += v; cum.push(s); });
+
+  const svg = d3.select("#cumulative-net");
+  svg.selectAll("*").remove();
+  const W=760, H=320, m={top:18,right:24,bottom:42,left:64};
+  const iw = W - m.left - m.right;
+  const ih = H - m.top - m.bottom;
+  const g = svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+
+  const x = d3.scalePoint().domain(months).range([0, iw]).padding(0.5);
+  const yMin = Math.min(0, d3.min(cum));
+  const yMax = Math.max(0, d3.max(cum));
+  const padY = (yMax - yMin) * 0.25 || 1000;
+  const y = d3.scaleLinear().domain([yMin - padY, yMax + padY]).range([ih, 0]).nice();
+
+  // Grid
+  g.append("g").attr("class","grid")
+    .call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(""))
+    .select(".domain").remove();
+
+  // Zero line
+  g.append("line")
+    .attr("x1", 0).attr("x2", iw)
+    .attr("y1", y(0)).attr("y2", y(0))
+    .attr("stroke", COLORS.muted).attr("stroke-dasharray","4 4")
+    .attr("opacity", 0.7);
+
+  // Area fills (above zero green, below zero red)
+  const points = months.map((mn,i) => ({m:mn, v:cum[i]}));
+  const areaUp = d3.area()
+    .x(d => x(d.m)).y0(y(0))
+    .y1(d => y(Math.max(d.v, 0)))
+    .curve(d3.curveMonotoneX);
+  const areaDn = d3.area()
+    .x(d => x(d.m)).y0(y(0))
+    .y1(d => y(Math.min(d.v, 0)))
+    .curve(d3.curveMonotoneX);
+  g.append("path").datum(points).attr("fill", COLORS.green).attr("opacity",0.18).attr("d", areaUp);
+  g.append("path").datum(points).attr("fill", COLORS.red).attr("opacity",0.15).attr("d", areaDn);
+
+  // Line
+  const line = d3.line()
+    .x(d => x(d.m)).y(d => y(d.v))
+    .curve(d3.curveMonotoneX);
+  const path = g.append("path").datum(points)
+    .attr("fill","none").attr("stroke", COLORS.greenDark)
+    .attr("stroke-width", 2.4).attr("d", line);
+  const len = path.node().getTotalLength();
+  path.attr("stroke-dasharray", `${len} ${len}`)
+      .attr("stroke-dashoffset", len)
+      .transition().duration(800).attr("stroke-dashoffset", 0);
+
+  // Markers + labels
+  g.selectAll(".pt").data(points).enter().append("circle")
+    .attr("cx", d => x(d.m)).attr("cy", d => y(d.v))
+    .attr("r", 6).attr("fill","white")
+    .attr("stroke", COLORS.greenDark).attr("stroke-width", 2)
+    .on("mouseover", (evt,d) =>
+       showTip(`<strong>Through ${d.m}</strong>${d.v >= 0 ? "+" : ""}${fmt$(d.v)}`, evt))
+    .on("mousemove", moveTip).on("mouseout", hideTip);
+
+  g.selectAll(".lbl").data(points).enter().append("text")
+    .attr("x", d => x(d.m))
+    .attr("y", d => y(d.v) + (d.v >= 0 ? -12 : 18))
+    .attr("text-anchor","middle")
+    .attr("font-size", 11).attr("font-weight","700")
+    .attr("fill", d => d.v >= 0 ? COLORS.greenDark : COLORS.red)
+    .text(d => (d.v >= 0 ? "+" : "") + fmt$(d.v));
+
+  // Axes
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`)
+    .call(d3.axisBottom(x));
+  g.append("g").attr("class","axis")
+    .call(d3.axisLeft(y).ticks(5).tickFormat(fmt$k));
+}
+
+// --- YTD vertical bar chart ---
+function renderYtdBar(d){
+  const tithes = (d.giving_breakdown || {})["Tithes & Offerings"] || 0;
+  const rental = (d.giving_breakdown || {})["Rental Income"] || 0;
+  // Sum all months of giving for tithes & rental (use giving_breakdown as latest month only)
+  // Use YTD figures from plan_vs_actual if available, otherwise approximate
+  const pva = d.plan_vs_actual || [];
+  const pvaLookup = {};
+  pva.forEach(r => { pvaLookup[r.name] = r.actual; });
+  const ytdTithes = pvaLookup["Tithes & Offerings"] || tithes;
+  const ytdRental = pvaLookup["Rental Income"] || rental;
+  const ytdDesignated = d3.sum(Object.values(d.designated_ytd || {}));
+  const ytdSpending = d.ytd_spending;
+  const ytdNet = d.ytd_net;
+
+  const bars = [
+    {label: "Tithes/\nOfferings", value: ytdTithes},
+    {label: "Rental\nIncome", value: ytdRental},
+    {label: "Designated\nGifts", value: ytdDesignated},
+    {label: "Total\nSpending", value: -ytdSpending},
+    {label: "Net\nIncome", value: ytdNet},
+  ];
+
+  const svg = d3.select("#ytd-bar");
+  svg.selectAll("*").remove();
+  const W=760, H=380, m={top:30,right:24,bottom:80,left:72};
+  const iw = W - m.left - m.right;
+  const ih = H - m.top - m.bottom;
+  const g = svg.append("g").attr("transform",`translate(${m.left},${m.top})`);
+
+  const x = d3.scaleBand().domain(bars.map(b=>b.label)).range([0,iw]).padding(0.35);
+  const yMax = d3.max(bars, b=>b.value) * 1.25;
+  const yMin = d3.min(bars, b=>b.value);
+  const yLo = yMin < 0 ? yMin * 1.15 : 0;
+  const y = d3.scaleLinear().domain([yLo, yMax]).range([ih, 0]).nice();
+
+  // Grid
+  g.append("g").attr("class","grid")
+    .call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(""))
+    .select(".domain").remove();
+
+  // Zero line
+  g.append("line")
+    .attr("x1",0).attr("x2",iw)
+    .attr("y1",y(0)).attr("y2",y(0))
+    .attr("stroke",COLORS.muted).attr("stroke-dasharray","4 4").attr("opacity",0.6);
+
+  // Bars
+  const barSel = g.selectAll(".bar").data(bars).enter().append("rect")
+    .attr("x", d=>x(d.label))
+    .attr("width", x.bandwidth())
+    .attr("y", y(0))
+    .attr("height", 0)
+    .attr("rx", 5)
+    .attr("fill", (d,i) => {
+      if (i === 3) return COLORS.teal;   // spending
+      if (i === 4) return d.value >= 0 ? COLORS.greenDark : COLORS.red; // net
+      return COLORS.green;
+    });
+  barSel.transition().duration(750)
+    .attr("y", d => d.value >= 0 ? y(d.value) : y(0))
+    .attr("height", d => Math.abs(y(d.value) - y(0)));
+
+  barSel.on("mouseover", function(evt, d){
+    d3.select(this).attr("opacity",0.85);
+    showTip(`<strong>${d.label.replace(/\n/g,' ')}</strong>${fmt$(d.value)}`, evt);
+  }).on("mousemove", moveTip)
+    .on("mouseout", function(){ d3.select(this).attr("opacity",1); hideTip(); });
+
+  // Value labels — always above x-axis
+  const maxAbs = d3.max(bars, b=>Math.abs(b.value)) || 1;
+  const minLabelY = maxAbs * 0.18;
+  g.selectAll(".val").data(bars).enter().append("text")
+    .attr("x", d => x(d.label) + x.bandwidth()/2)
+    .attr("y", d => y(Math.max(d.value, minLabelY)) - 8)
+    .attr("text-anchor","middle")
+    .attr("font-size", 12).attr("font-weight", 700)
+    .attr("fill", (d,i) => {
+      if (d.value < 0) return COLORS.red;
+      if (i === 3) return COLORS.teal;
+      if (i === 4) return COLORS.greenDark;
+      return COLORS.greenDark;
+    })
+    .text(d => fmt$(d.value));
+
+  // X-axis labels (multiline)
+  bars.forEach(b => {
+    const lines = b.label.split("\n");
+    const cx = x(b.label) + x.bandwidth()/2;
+    lines.forEach((ln, li) => {
+      g.append("text")
+        .attr("x", cx).attr("y", ih + 22 + li * 14)
+        .attr("text-anchor","middle")
+        .attr("font-size", 11).attr("fill", COLORS.ink)
+        .text(ln);
+    });
+  });
+
+  // Y-axis
+  g.append("g").attr("class","axis")
+    .call(d3.axisLeft(y).ticks(5).tickFormat(fmt$k));
+}
+
+// --- For every $1 given (horizontal stacked bar) ---
+function renderDollarBreakdown(d){
+  const items = Object.entries(d.spending_by_category_ytd || {})
+    .filter(([,v]) => v > 0)
+    .sort((a,b) => b[1] - a[1]);
+  const totalSpend = d3.sum(items, e => e[1]) || 1;
+  const base = d.ytd_revenue > 0 ? d.ytd_revenue : totalSpend;
+  const surplus = Math.max(0, base - totalSpend);
+
+  const svg = d3.select("#dollar-bar");
+  svg.selectAll("*").remove();
+  const W = 760, H = 110, m = {top:30, right:14, bottom:14, left:14};
+  const iw = W - m.left - m.right;
+  const barH = 38;
+  const barY = m.top + 14;
+
+  // "$1.00" label
+  svg.append("text").attr("x", m.left).attr("y", m.top + 4)
+    .attr("font-size", 22).attr("font-weight", 700).attr("fill", COLORS.ink)
+    .text("$1.00");
+  svg.append("text").attr("x", m.left + 70).attr("y", m.top + 4)
+    .attr("font-size", 11).attr("fill", COLORS.muted)
+    .text("of giving received this year");
+
+  let cursor = 0;
+  const segs = items.map(([name, amt], i) => ({
+    name, amt, cents: amt / base * 100, color: PALETTE[i % PALETTE.length],
+  }));
+  if (surplus > 0.005 * base) {
+    segs.push({
+      name: "Saved for future ministry",
+      amt: surplus, cents: surplus / base * 100, color: "#cfd8e3",
+    });
+  }
+
+  segs.forEach(s => {
+    const w = (s.cents / 100) * iw;
+    const rect = svg.append("rect")
+      .attr("x", m.left + cursor).attr("y", barY)
+      .attr("width", 0).attr("height", barH)
+      .attr("fill", s.color).attr("stroke","white").attr("stroke-width",1.5);
+    rect.transition().duration(700).attr("width", w);
+    rect.on("mouseover", evt => showTip(
+      `<strong>${s.name}</strong>${s.cents.toFixed(0)}\u00A2 of every $1<br/>${fmt$(s.amt)} year-to-date`, evt))
+      .on("mousemove", moveTip).on("mouseout", hideTip);
+    if (s.cents >= 7) {
+      svg.append("text")
+        .attr("x", m.left + cursor + w/2)
+        .attr("y", barY + barH/2 + 4)
+        .attr("text-anchor","middle")
+        .attr("font-size", 12).attr("font-weight", 700)
+        .attr("fill", s.color === "#cfd8e3" ? COLORS.ink : "white")
+        .text(`${s.cents.toFixed(0)}\u00A2`);
+    }
+    cursor += w;
+  });
+
+  // Legend
+  const lg = d3.select("#dollar-legend").html("");
+  segs.forEach(s => {
+    lg.append("div").style("display","flex").style("align-items","center")
+      .style("gap","8px").style("font-size","12.5px").style("color",COLORS.ink)
+      .html(`<span style="width:12px;height:12px;border-radius:3px;
+        background:${s.color};display:inline-block;flex:none"></span>
+        <span>${s.name}</span>
+        <span style="margin-left:auto;color:${COLORS.muted};
+          font-variant-numeric:tabular-nums">
+          ${s.cents.toFixed(0)}\u00A2 \u00b7 ${fmt$(s.amt)}</span>`);
+  });
+}
+</script>
+</body>
+</html>
