@@ -52,7 +52,7 @@ export function Dashboard({ data, onReset }: DashboardProps) {
         <div className="section-title">2 &amp; 3 · Where the Money Came From and Went</div>
         <div className="row cols-2">
           <div className="card">
-            <div className="head"><h2 id="giving-title">Where Giving Came From</h2><span className="pill this">This month</span></div>
+            <div className="head"><h2 id="giving-title">Where Income Came From</h2><span className="pill this">This month</span></div>
             <div className="sub" id="giving-sub"></div>
             <div className="donut-wrap">
               <svg id="giving-donut" viewBox="0 0 280 240"></svg>

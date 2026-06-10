@@ -67,7 +67,7 @@ function setSubtitles(scope: ParentNode, data: DashboardData) {
   const givingTotal = d3.sum(Object.values(data.giving_breakdown));
   const spendingTotal = d3.sum(Object.values(data.spending_by_category));
 
-  requireElement<HTMLHeadingElement>(scope, '#giving-title').textContent = `Where Giving Came From — ${data.latest_month}`;
+  requireElement<HTMLHeadingElement>(scope, '#giving-title').textContent = `Where Income Came From — ${data.latest_month}`;
   requireElement<HTMLDivElement>(scope, '#giving-sub').innerHTML = `Total received: <strong>${fmtMoney(givingTotal)}</strong>`;
   requireElement<HTMLHeadingElement>(scope, '#spending-title').textContent = `Where the Money Went — ${data.latest_month}`;
   requireElement<HTMLDivElement>(scope, '#spending-sub').innerHTML = `Total spending: <strong>${fmtMoney(spendingTotal)}</strong>`;
@@ -94,7 +94,7 @@ function renderSummaryCards(scope: ParentNode, data: DashboardData) {
     <div class="big" style="color:${latestNet >= 0 ? COLORS.greenDark : COLORS.red}">${latestNet >= 0 ? '+' : ''}${fmtMoney(latestNet)}</div>
     ${deltaHtml}
     <div class="barwrap" style="margin-top:18px">
-      <div class="barlabel"><span>Giving Received</span><strong>${fmtMoney(latestRevenue)}</strong></div>
+      <div class="barlabel"><span>Income</span><strong>${fmtMoney(latestRevenue)}</strong></div>
       <div class="bar green"><span style="width:${(100 * latestRevenue) / monthMax}%"></span></div>
     </div>
     <div class="barwrap">
@@ -103,8 +103,8 @@ function renderSummaryCards(scope: ParentNode, data: DashboardData) {
     </div>
     <div class="legend">${latestNet >= 0 ? 'Giving covered spending with a surplus this month.' : 'Spending exceeded giving this month.'}</div>`;
 
-  const ytdGiving = data.plan_vs_actual.find((row) => row.name === 'Total Giving');
-  const ytdDelta = ytdGiving?.pct ? `<div class="delta up">Giving is at ${(ytdGiving.pct * 100).toFixed(0)}% of the year-to-date plan</div>` : '';
+  const ytdGiving = data.plan_vs_actual.find((row) => row.name === 'Total Income');
+  const ytdDelta = ytdGiving?.pct ? `<div class="delta up">Income is at ${(ytdGiving.pct * 100).toFixed(0)}% of the year-to-date plan</div>` : '';
   const ytdMax = Math.max(data.ytd_revenue, data.ytd_spending, 1);
 
   requireElement<HTMLDivElement>(scope, '#card-ytd').innerHTML = `
@@ -113,7 +113,7 @@ function renderSummaryCards(scope: ParentNode, data: DashboardData) {
     <div class="big" style="color:${data.ytd_net >= 0 ? COLORS.greenDark : COLORS.red}">${data.ytd_net >= 0 ? '+' : ''}${fmtMoney(data.ytd_net)}</div>
     ${ytdDelta}
     <div class="barwrap" style="margin-top:18px">
-      <div class="barlabel"><span>Total Giving</span><strong>${fmtMoney(data.ytd_revenue)}</strong></div>
+      <div class="barlabel"><span>Income</span><strong>${fmtMoney(data.ytd_revenue)}</strong></div>
       <div class="bar green"><span style="width:${(100 * data.ytd_revenue) / ytdMax}%"></span></div>
     </div>
     <div class="barwrap">
@@ -271,7 +271,7 @@ function renderPlanVsActual(scope: ParentNode, rows: PlanVsActualRow[], tooltip:
   const innerWidth = width - margin.left - margin.right;
   const maxPct = Math.max(1.1, d3.max(filtered, (row) => row.actual / row.budget) ?? 0) * 100;
   const x = d3.scaleLinear().domain([0, maxPct * 1.05]).range([0, innerWidth]);
-  const givingNames = new Set(['Total Giving', 'Tithes & Offerings', 'Rental Income']);
+  const givingNames = new Set(['Total Income', 'Tithes & Offerings', 'Rental Income']);
 
   filtered.forEach((row, index) => {
     const y = index * rowHeight + 4;

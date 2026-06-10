@@ -29,7 +29,7 @@ export const SPEND_TOTAL_MAP: Record<string, string> = {
 };
 
 export const PLAN_INTEREST: Record<string, string> = {
-  'Total Revenue': 'Total Giving',
+  'Total Revenue': 'Total Income',
   'Total TITHES AND OFFERINGS': 'Tithes & Offerings',
   'Total MISC REVENUE SERVICES': 'Rental Income',
   'Total COMMUNITY LIFE': 'Community & Hospitality',
@@ -43,7 +43,7 @@ export const PLAN_INTEREST: Record<string, string> = {
 };
 
 export const PLAN_ORDER = [
-  'Total Giving',
+  'Total Income',
   'Tithes & Offerings',
   'Rental Income',
   'Total Spending',
